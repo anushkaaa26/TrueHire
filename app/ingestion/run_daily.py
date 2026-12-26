@@ -17,7 +17,7 @@ SEED_COMPANIES = [
 
 
 async def main() -> None:
-    db_url = os.getenv("DATABASE_URL", DEFAULT_DB_URL)
+    db_url = os.getenv("DATABASE_URL") or DEFAULT_DB_URL
     today = date.today()
     conn = await asyncpg.connect(db_url)
 

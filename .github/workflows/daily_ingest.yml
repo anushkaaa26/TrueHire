@@ -8,12 +8,33 @@ on:
 jobs:
   ingest:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: truehire
+          POSTGRES_PASSWORD: truehire_dev
+          POSTGRES_DB: truehire
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
+      - name: Initialize local pgvector fallback when DATABASE_URL secret is unset
+        if: ${{ env.HAS_DB_SECRET != 'true' }}
+        env:
+          HAS_DB_SECRET: ${{ secrets.DATABASE_URL != '' }}
+        run: |
+          echo "::notice::secrets.DATABASE_URL is not set; running against ephemeral pgvector service container. Add DATABASE_URL in repository secrets to persist to production."
+          PGPASSWORD=truehire_dev psql -h localhost -U truehire -d truehire -f app/db/schema.sql
       - name: Run daily ingestion & embedding
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
